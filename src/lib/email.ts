@@ -11,6 +11,12 @@ export interface Email {
 export const outbox: Email[] = []; // captured in tests / dev inspection
 
 export async function sendEmail(email: Email): Promise<void> {
+  if (process.env.E2E_OUTBOX) {
+    // end-to-end tests read sent mail from this file; never set outside test runs
+    const { appendFile } = await import("node:fs/promises");
+    await appendFile(process.env.E2E_OUTBOX, JSON.stringify(email) + "\n");
+    return;
+  }
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     outbox.push(email);

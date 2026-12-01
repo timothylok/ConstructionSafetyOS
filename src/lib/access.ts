@@ -5,6 +5,9 @@ import {
   companies, companyMemberships, sites, siteManagers, subscriptions, auditLogs,
 } from "@/db/schema";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
+
 export class ForbiddenError extends Error {
   constructor(message = "Forbidden") {
     super(message);
@@ -33,6 +36,7 @@ export async function audit(
 }
 
 export async function getMembership(db: Db, userId: string, companyId: string) {
+  if (!isUuid(companyId)) return null;
   const [m] = await db
     .select()
     .from(companyMemberships)
@@ -48,6 +52,7 @@ export async function requireCompanyAdmin(db: Db, userId: string, companyId: str
 
 /** Admin of the site's company, or a manager assigned to that site. */
 export async function requireSiteAccess(db: Db, userId: string, siteId: string) {
+  if (!isUuid(siteId)) throw new ForbiddenError("Site not found");
   const [site] = await db.select().from(sites).where(eq(sites.id, siteId));
   if (!site) throw new ForbiddenError("Site not found");
   const m = await getMembership(db, userId, site.companyId);

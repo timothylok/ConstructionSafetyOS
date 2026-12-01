@@ -4,7 +4,7 @@ import type { Db } from "@/db";
 import {
   inductionAttempts, inductionCompletions, inductions, inductionSections, inductionVersions, quizQuestions,
 } from "@/db/schema";
-import { audit, ForbiddenError, requireCompanyAdmin } from "./access";
+import { audit, ForbiddenError, isUuid, requireCompanyAdmin } from "./access";
 import { linkWorkerToCompany } from "./passport";
 
 export const contentSchema = z.object({
@@ -25,12 +25,14 @@ export const contentSchema = z.object({
 export type InductionContent = z.infer<typeof contentSchema>;
 
 async function loadInduction(db: Db, inductionId: string) {
+  if (!isUuid(inductionId)) throw new ForbiddenError("Induction not found");
   const [row] = await db.select().from(inductions).where(eq(inductions.id, inductionId));
   if (!row) throw new ForbiddenError("Induction not found");
   return row;
 }
 
 async function loadVersion(db: Db, versionId: string) {
+  if (!isUuid(versionId)) throw new ForbiddenError("Version not found");
   const [v] = await db.select().from(inductionVersions).where(eq(inductionVersions.id, versionId));
   if (!v) throw new ForbiddenError("Version not found");
   const ind = await loadInduction(db, v.inductionId);

@@ -3,7 +3,7 @@ import type { Db } from "@/db";
 import {
   attendances, auditLogs, companyMemberships, evacuationPeople, evacuations, smsMessages, users,
 } from "@/db/schema";
-import { audit, requireSiteAccess } from "./access";
+import { audit, ForbiddenError, isUuid, requireSiteAccess } from "./access";
 import { sendEmail } from "./email";
 import { normaliseNzMobile } from "./passport";
 import { sendSms } from "./sms";
@@ -77,7 +77,8 @@ export async function dispatchEvacuationSms(db: Db, evacuationId: string) {
     }
   }
   if (failed > 0) {
-    const [evac] = await db.select().from(evacuations).where(eq(evacuations.id, evacuationId));
+    if (!isUuid(evacuationId)) throw new ForbiddenError("Evacuation not found");
+  const [evac] = await db.select().from(evacuations).where(eq(evacuations.id, evacuationId));
     const admins = await db
       .select({ email: users.email })
       .from(companyMemberships)
@@ -98,6 +99,7 @@ export async function markPerson(
   db: Db, managerId: string | null, evacuationId: string, userId: string,
   status: MusterStatus, opts: { at?: Date; source?: "manager" | "sms" | "system" } = {},
 ) {
+  if (!isUuid(evacuationId)) throw new ForbiddenError("Evacuation not found");
   const [evac] = await db.select().from(evacuations).where(eq(evacuations.id, evacuationId));
   if (!evac) throw new Error("Evacuation not found");
   if (managerId) await requireSiteAccess(db, managerId, evac.siteId);
@@ -133,6 +135,7 @@ export async function handleInboundSms(db: Db, fromRaw: string, body: string) {
 }
 
 export async function endEvacuation(db: Db, managerId: string, evacuationId: string, endedAt = new Date()) {
+  if (!isUuid(evacuationId)) throw new ForbiddenError("Evacuation not found");
   const [evac] = await db.select().from(evacuations).where(eq(evacuations.id, evacuationId));
   if (!evac) throw new Error("Evacuation not found");
   await requireSiteAccess(db, managerId, evac.siteId);
@@ -143,6 +146,7 @@ export async function endEvacuation(db: Db, managerId: string, evacuationId: str
 }
 
 export async function evacuationRecord(db: Db, managerId: string, evacuationId: string) {
+  if (!isUuid(evacuationId)) throw new ForbiddenError("Evacuation not found");
   const [evac] = await db.select().from(evacuations).where(eq(evacuations.id, evacuationId));
   if (!evac) throw new Error("Evacuation not found");
   const site = await requireSiteAccess(db, managerId, evac.siteId);

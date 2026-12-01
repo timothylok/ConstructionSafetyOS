@@ -27,7 +27,7 @@ async function createDb(): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
-  const db = drizzle(new PGlite(path.join(process.cwd(), ".data", "pglite")), { schema });
+  const db = drizzle(new PGlite(process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite")), { schema });
   await migrate(db, { migrationsFolder: MIGRATIONS });
   return db as unknown as Db;
 }

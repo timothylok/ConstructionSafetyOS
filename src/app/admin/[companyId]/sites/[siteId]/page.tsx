@@ -9,6 +9,7 @@ import {
 } from "@/lib/access";
 import { ensureSystemCertTypes, getRequiredCerts, listCertTypes, setSiteRequiredCerts } from "@/lib/certs";
 import { requireUser } from "@/lib/session";
+import { appBaseUrl } from "@/lib/qr";
 
 export default async function SiteSettings({ params }: { params: Promise<{ companyId: string; siteId: string }> }) {
   const { companyId, siteId } = await params;
@@ -69,6 +70,7 @@ export default async function SiteSettings({ params }: { params: Promise<{ compa
   const [allCerts, required] = await Promise.all([listCertTypes(db, companyId), getRequiredCerts(db, siteId)]);
   const requiredIds = new Set(required.map((r) => r.id));
 
+  const scanUrl = `${await appBaseUrl()}/s/${site.qrToken}`;
   return (
     <main className="mx-auto w-full max-w-3xl p-6 flex flex-col gap-6">
       <Link href={`/admin/${companyId}`} className="muted">&larr; Sites</Link>
@@ -90,6 +92,7 @@ export default async function SiteSettings({ params }: { params: Promise<{ compa
       <section className="card flex flex-col gap-3">
         <h2 className="text-xl font-bold">QR code</h2>
         <p className="muted">Workers scan this at the gate. Rotating the code makes every printed poster stop working.</p>
+        <p>Scan link: <code data-testid="scan-url">{scanUrl}</code></p>
         <div className="flex gap-3 flex-wrap">
           <Link className="btn btn-primary" href={`${here}/poster`} target="_blank">Open printable poster</Link>
           <form action={rotate}><button className="btn btn-danger" type="submit">Rotate QR code</button></form>
