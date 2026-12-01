@@ -1,0 +1,9 @@
+{
+  "name": "SiteOS",
+  "short_name": "SiteOS",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#d97706",
+  "icons": []
+}

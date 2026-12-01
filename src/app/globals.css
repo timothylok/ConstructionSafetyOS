@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #111827;
+  --brand: #d97706;
+  --brand-dark: #b45309;
+  --muted: #4b5563;
+  --line: #d1d5db;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-brand: var(--brand);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 18px;
+}
+
+/* Large tap targets, high contrast: usable with gloves in sunlight. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 52px; padding: 0 22px; border-radius: 10px; font-weight: 700;
+  border: 2px solid var(--foreground); background: #fff; color: var(--foreground); cursor: pointer;
+}
+.btn-primary { background: var(--brand); border-color: var(--brand-dark); color: #111827; }
+.btn-primary:hover { background: var(--brand-dark); color: #fff; }
+.btn-danger { background: #b91c1c; border-color: #7f1d1d; color: #fff; }
+.btn-ok { background: #15803d; border-color: #14532d; color: #fff; }
+.input {
+  width: 100%; min-height: 52px; padding: 0 14px; border-radius: 10px;
+  border: 2px solid var(--line); background: #fff; color: var(--foreground);
+}
+.input:focus { outline: 3px solid var(--brand); border-color: var(--foreground); }
+.card { border: 2px solid var(--line); border-radius: 14px; padding: 20px; background: #fff; }
+.label { display: block; font-weight: 700; margin-bottom: 6px; }
+.muted { color: var(--muted); }
+.badge-warn { background: #fef3c7; color: #92400e; border-radius: 999px; padding: 2px 10px; font-size: 14px; font-weight: 700; }
+.badge-bad { background: #fee2e2; color: #991b1b; border-radius: 999px; padding: 2px 10px; font-size: 14px; font-weight: 700; }
