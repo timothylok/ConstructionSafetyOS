@@ -147,6 +147,7 @@ export const inductionCompletions = pgTable("induction_completions", {
   score: integer("score").notNull(),
   attempts: integer("attempts").notNull().default(1),
   signatureKey: text("signature_key"),
+  signatureData: text("signature_data"),
   signedName: text("signed_name"),
   signedAt: ts("signed_at").notNull().defaultNow(),
   expiresAt: ts("expires_at"),
@@ -263,3 +264,12 @@ export const scheduledJobRuns = pgTable("scheduled_job_runs", {
   status: text("status").notNull().default("running"),
   detail: jsonb("detail").$type<Record<string, unknown>>(),
 });
+
+export const inductionAttempts = pgTable("induction_attempts", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  versionId: uuid("version_id").notNull().references(() => inductionVersions.id, { onDelete: "cascade" }),
+  score: integer("score").notNull(),
+  passed: boolean("passed").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("attempts_user_version").on(t.userId, t.versionId)]);
