@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import type { Db } from "@/db";
+import { assertCanAddSite } from "./billing";
 import {
   companies, companyMemberships, sites, siteManagers, subscriptions, auditLogs,
 } from "@/db/schema";
@@ -107,6 +108,7 @@ export interface SiteInput {
 
 export async function createSite(db: Db, userId: string, companyId: string, input: SiteInput) {
   await requireCompanyAdmin(db, userId, companyId);
+  await assertCanAddSite(db, companyId); // soft limit: only ever blocks creating new sites
   const [site] = await db
     .insert(sites)
     .values({ companyId, qrToken: newQrToken(), ...input })

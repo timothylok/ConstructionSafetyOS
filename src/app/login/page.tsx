@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { requestMagicLink, safeRedirect } from "@/lib/auth";
+import { rateLimit } from "@/lib/ratelimit";
 
 async function sendLink(formData: FormData) {
   "use server";
@@ -10,6 +11,10 @@ async function sendLink(formData: FormData) {
   const next = safeRedirect(String(formData.get("next") ?? "/"));
   if (!email.success) redirect(`/login?error=email&next=${encodeURIComponent(next)}`);
   const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  if (!rateLimit(`login:${ip}`, 20, 10 * 60 * 1000) || !rateLimit(`login:${email.data.toLowerCase()}`, 5, 10 * 60 * 1000)) {
+    redirect(`/login?error=rate&next=${encodeURIComponent(next)}`);
+  }
   const proto = h.get("x-forwarded-proto") ?? "http";
   const base = `${proto}://${h.get("host")}`;
   await requestMagicLink(await getDb(), email.data, next, base);
@@ -36,7 +41,7 @@ export default async function LoginPage({
           <div>
             <label className="label" htmlFor="email">Email</label>
             <input id="email" name="email" type="email" autoComplete="email" required className="input" />
-            {error && <p className="badge-bad mt-2 inline-block">Enter a valid email address.</p>}
+            {error && <p className="badge-bad mt-2 inline-block">{error === "rate" ? "Too many attempts. Wait a few minutes." : error === "expired" ? "That link has expired or was already used. Request a new one." : "Enter a valid email address."}</p>}
           </div>
           <button className="btn btn-primary" type="submit">Email me a sign-in link</button>
         </form>

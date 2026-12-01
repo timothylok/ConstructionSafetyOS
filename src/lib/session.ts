@@ -26,7 +26,8 @@ export async function getCurrentUser() {
   if (!userId) return null;
   const db = await getDb();
   const [user] = await db.select().from(users).where(eq(users.id, userId));
-  return user ?? null;
+  if (!user || user.email.endsWith("@deleted.invalid")) return null; // deleted accounts cannot keep using an old cookie
+  return user;
 }
 
 /** Redirects to /login (preserving where the user was going) when signed out. */

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["syd1"],
+  "schedules": {
+    "auto-signout": { "schedule": "*/15 * * * *", "path": "/api/jobs/auto-signout", "requestMethod": "GET" },
+    "cert-expiry": { "schedule": "0 17 * * *", "path": "/api/jobs/cert-expiry", "requestMethod": "GET" },
+    "retention": { "schedule": "0 14 * * *", "path": "/api/jobs/retention", "requestMethod": "GET" }
+  }
+}

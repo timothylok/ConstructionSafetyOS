@@ -22,6 +22,7 @@ export default defineConfig({
       PGLITE_DIR: path.join(dataDir, "pglite"),
       E2E_OUTBOX: path.join(dataDir, "outbox.jsonl"),
       NEXT_PUBLIC_APP_URL: "http://localhost:3210",
+      CRON_SECRET: "e2e-cron-secret-1234567890",
     },
   },
 });

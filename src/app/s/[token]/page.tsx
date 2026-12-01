@@ -40,6 +40,9 @@ export default async function SitePage({
     const d = await getDb();
     const s = await resolveSiteByToken(d, token);
     if (!s) notFound();
+    // enforce the induction here too, not just on the page, so a replayed request cannot skip it
+    const ind = await inductionForSite(d, s.companyId, s.id);
+    if (ind && !(await hasValidCompletion(d, u.id, s.companyId, ind.induction.id))) redirect(`${here}/induction`);
     await signIn(d, { userId: u.id, siteId: s.id, method: "qr" });
     redirect(`${here}?done=in`);
   }
