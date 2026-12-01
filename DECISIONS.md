@@ -10,3 +10,16 @@
 - **One open attendance per worker, enforced by a partial unique index.** Signing in at a second site closes the first.
 - **`@types/node` pinned to 22** to satisfy Vitest 5 peer deps.
 - **`cacheComponents` / `partialPrefetching` turned off** (the scaffold enabled them). Every screen is per-user and request-time (cookies, DB), so the Suspense-everywhere model would add ceremony without benefit.
+
+## 2026-12-01 — Phases 1-8
+
+- **Scheduled jobs use `vercel.json` path targets guarded by `CRON_SECRET`**, not private function targets. Function targets need exact build-output paths that cannot be checked without deploying. Endpoints return 503 when the secret is unset and 401 without it. Auto sign-out closes at the site cut-off time (not run time), so a late run still records the right time. Switch to function targets after the first Vercel deploy if preferred.
+- **Cert uploads are stored on local disk (`.data/uploads`)**, served through an authorised route. Vercel Blob (private) is the intended production store but needs a provisioned store. Local disk does not persist on Vercel, so this must be swapped before production (`src/lib/storage.ts`).
+- **Evacuation offline cache uses `localStorage`** (a small JSON queue) rather than IndexedDB, plus a service worker for page shells. Replay is ordered and idempotent; stale marks lose to newer ones by timestamp. An offline-started evacuation snapshots who was on site at the button-press time.
+- **Privacy notice comes before the passport** on first visit and creates the company link, so a company never sees a worker's passport before consent.
+- **Soft billing limits.** Trials get Pro limits. Lapsed or over-limit only blocks creating new sites; tests prove sign-in, sign-out and evacuation still work when lapsed.
+- **Stripe via REST with signature verification, no SDK.** Prices come from `STRIPE_PRICE_*` env vars.
+- **Account deletion keeps the attendance name snapshot** (the operator's record-keeping duty) and anonymises everything else. Company admins must hand over admin rights first.
+- **Rate limiting is in memory per instance** (login, kiosk PIN). Replace with a shared store if scaled out.
+- **No strict CSP yet.** Basic security headers are set; a nonce-based CSP is a follow-up.
+- **Tests:** unit and integration tests run against real migrations on in-memory Postgres (PGlite). Playwright covers the full worker, manager and evacuation flow including cutting the network.

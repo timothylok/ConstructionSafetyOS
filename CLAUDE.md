@@ -169,7 +169,7 @@ Never read generated artifacts (PDF/CSV exports, `.next/`, cached reports) for p
 
 ## 10. Project-Specific Context
 
-**Status:** Greenfield. Nothing built yet. Next step is Phase 0 (foundations) in `MEGA_PROMPT.md` §7.
+**Status:** Phases 0-8 built and tested (2026-12-01). No real external services provisioned yet. See `HANDOFF.md` for open decisions and known gaps.
 
 ### Product
 
@@ -189,7 +189,7 @@ A multi-tenant SaaS for NZ construction companies with 10–200 workers, replaci
 
 ### Key files and entry points
 
-Planned. Update this list once Phase 0 creates them.
+Built. Business logic is in `src/lib/`; pages and API routes are thin wrappers.
 - `MEGA_PROMPT.md` — product spec and phases (source of truth for scope)
 - `DECISIONS.md` — decision log
 - `SESSIONS.md` — session log
