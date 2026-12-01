@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "@/db";
@@ -120,4 +120,27 @@ export function checkPin(stored: string | null, pin: string): boolean {
   const candidate = scryptSync(pin, salt, 32);
   const expected = Buffer.from(hash, "hex");
   return expected.length === candidate.length && timingSafeEqual(candidate, expected);
+}
+
+/**
+ * Who may open an uploaded certificate file: the owner, or a member (admin / site manager)
+ * of any company the owner is linked to.
+ */
+export async function canViewFile(db: Db, viewerId: string, key: string) {
+  const [cert] = await db.select().from(workerCerts).where(eq(workerCerts.blobKey, key));
+  if (!cert) return false;
+  if (cert.userId === viewerId) return true;
+  const links = await db.select().from(companyWorkerLinks).where(eq(companyWorkerLinks.userId, cert.userId));
+  for (const l of links) if (await getMembership(db, viewerId, l.companyId)) return true;
+  return false;
+}
+
+/** Cert types a worker can pick from: shared ones plus custom ones from companies they are linked to. */
+export async function certTypesForWorker(db: Db, userId: string) {
+  const links = await db.select().from(companyWorkerLinks).where(eq(companyWorkerLinks.userId, userId));
+  const ids = links.map((l) => l.companyId);
+  return db
+    .select()
+    .from(certTypes)
+    .where(ids.length ? or(isNull(certTypes.companyId), inArray(certTypes.companyId, ids)) : isNull(certTypes.companyId));
 }

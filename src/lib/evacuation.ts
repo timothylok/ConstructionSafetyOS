@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lte, or } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
   attendances, auditLogs, companyMemberships, evacuationPeople, evacuations, smsMessages, users,
@@ -32,12 +32,16 @@ export async function startEvacuation(
   const site = await requireSiteAccess(db, managerId, siteId);
   const existing = await activeEvacuation(db, siteId);
   if (existing) return { evacuation: existing, created: false };
-  const present = await db.select().from(attendances).where(and(eq(attendances.siteId, siteId), isNull(attendances.outAt)));
+  // who was on site at the moment the manager pressed the button (an offline start may sync much later)
+  const startedAt = opts.startedAt ?? new Date();
+  const present = await db.select().from(attendances).where(and(
+    eq(attendances.siteId, siteId), lte(attendances.inAt, startedAt), or(isNull(attendances.outAt), gt(attendances.outAt, startedAt)),
+  ));
   const message = evacuationMessage({ siteName: site.name, type: opts.type, isDrill: !!opts.isDrill, assemblyPoint: site.assemblyPoint });
   const evacuation = await db.transaction(async (tx) => {
     const [evac] = await tx.insert(evacuations).values({
       siteId, companyId: site.companyId, type: opts.type, isDrill: !!opts.isDrill,
-      assemblyPoint: site.assemblyPoint, startedBy: managerId, startedAt: opts.startedAt ?? new Date(),
+      assemblyPoint: site.assemblyPoint, startedBy: managerId, startedAt,
     }).returning();
     if (present.length) {
       await tx.insert(evacuationPeople).values(present.map((a) => ({
@@ -172,3 +176,40 @@ export function evacuationCsv(r: Awaited<ReturnType<typeof evacuationRecord>>): 
   return rows.join("\n") + "\n";
 }
 
+
+export type EvacOp =
+  | { kind: "start"; type: EvacType; isDrill?: boolean; at: string }
+  | { kind: "mark"; userId: string; status: MusterStatus; at: string }
+  | { kind: "end"; at: string };
+
+/**
+ * Replays operations queued by a (possibly offline) client, in order. Idempotent enough to be
+ * retried: starting while an evacuation is active reuses it, and stale marks lose to newer ones.
+ */
+export async function applyEvacuationOps(db: Db, managerId: string, siteId: string, ops: EvacOp[]) {
+  await requireSiteAccess(db, managerId, siteId);
+  let currentId: string | null = (await activeEvacuation(db, siteId))?.id ?? null;
+  let startedNew: string | null = null;
+  for (const op of ops) {
+    if (op.kind === "start") {
+      const r = await startEvacuation(db, managerId, siteId, { type: op.type, isDrill: op.isDrill, startedAt: new Date(op.at) });
+      currentId = r.evacuation.id;
+      if (r.created) startedNew = r.evacuation.id;
+    } else if (op.kind === "mark" && currentId) {
+      try { await markPerson(db, managerId, currentId, op.userId, op.status, { at: new Date(op.at) }); } catch { /* person not in snapshot: ignore */ }
+    } else if (op.kind === "end" && currentId) {
+      await endEvacuation(db, managerId, currentId, new Date(op.at));
+      currentId = null;
+    }
+  }
+  return { startedNew };
+}
+
+/** Current evacuation state for the muster screen (active one, else null). */
+export async function musterState(db: Db, managerId: string, siteId: string) {
+  await requireSiteAccess(db, managerId, siteId);
+  const evac = await activeEvacuation(db, siteId);
+  if (!evac) return null;
+  const rec = await evacuationRecord(db, managerId, evac.id);
+  return { evacuation: evac, people: rec.people.map((p) => ({ userId: p.userId, name: p.nameSnapshot, employer: p.employerSnapshot, mobile: p.mobileSnapshot, status: p.status, markedAt: p.markedAt?.toISOString() ?? null, source: p.source })), counts: rec.counts };
+}

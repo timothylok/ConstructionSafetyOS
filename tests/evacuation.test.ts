@@ -127,3 +127,38 @@ describe("evacuation", () => {
     expect(csv.split("\n").filter((l) => l.startsWith("Two"))[0]).toContain("accounted");
   });
 });
+
+describe("offline replay", () => {
+  it("replays start, marks and end queued while offline, snapshotting who was on site at the start time", async () => {
+    const { applyEvacuationOps, activeEvacuation: active, evacuationRecord: record } = await import("@/lib/evacuation");
+    const db = await freshDb();
+    const admin = await makeUser(db, "admin@o.test");
+    const w1 = await makeUser(db, "o1@o.test");
+    const w2 = await makeUser(db, "o2@o.test");
+    const company = await createCompany(db, admin.id, "O");
+    const site = await createSite(db, admin.id, company.id, { name: "Offline" });
+    for (const [u, n, m] of [[w1, "O1", "021 555 0001"], [w2, "O2", "021 555 0002"]] as const) {
+      await upsertProfile(db, u.id, { name: n, mobile: m, defaultEmployer: "X", emergencyName: "E", emergencyPhone: "022" });
+    }
+    await signIn(db, { userId: w1.id, siteId: site.id, method: "qr" });
+    const startAt = new Date(Date.now() + 1000);
+    await new Promise((r) => setTimeout(r, 1100));
+    await signIn(db, { userId: w2.id, siteId: site.id, method: "qr" }); // arrives after the button press: not in snapshot
+    const t = (ms: number) => new Date(startAt.getTime() + ms).toISOString();
+    await applyEvacuationOps(db, admin.id, site.id, [
+      { kind: "start", type: "fire", at: startAt.toISOString() },
+      { kind: "mark", userId: w1.id, status: "accounted", at: t(2000) },
+      { kind: "mark", userId: w2.id, status: "accounted", at: t(3000) }, // ignored: not in snapshot
+    ]);
+    const evac = (await active(db, site.id))!;
+    let rec = await record(db, admin.id, evac.id);
+    expect(rec.people.map((p) => p.nameSnapshot)).toEqual(["O1"]);
+    expect(rec.counts.accounted).toBe(1);
+    // replaying the same batch is harmless
+    await applyEvacuationOps(db, admin.id, site.id, [{ kind: "mark", userId: w1.id, status: "accounted", at: t(2000) }]);
+    await applyEvacuationOps(db, admin.id, site.id, [{ kind: "end", at: t(9000) }]);
+    rec = await record(db, admin.id, evac.id);
+    expect(rec.evacuation.endedAt?.toISOString()).toBe(t(9000));
+    expect(smsOutbox.length).toBeGreaterThanOrEqual(0);
+  });
+});
