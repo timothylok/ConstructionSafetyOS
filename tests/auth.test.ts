@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import type { Db } from "@/db";
-import { requestMagicLink, consumeMagicLink, signSession, verifySession, safeRedirect } from "@/lib/auth";
+import { requestMagicLink, consumeMagicLink, signSession, verifySession, safeRedirect, signUpWithPassword, signInWithPassword } from "@/lib/auth";
 import { outbox } from "@/lib/email";
 import { freshDb } from "./helpers";
 
@@ -43,5 +43,28 @@ describe("magic link auth", () => {
     expect(safeRedirect("https://evil.test")).toBe("/");
     expect(safeRedirect("//evil.test")).toBe("/");
     expect(safeRedirect(null)).toBe("/");
+  });
+});
+
+describe("password auth (beta)", () => {
+  it("signs up, then signs in with the right password only", async () => {
+    const user = await signUpWithPassword(db, " Beta@Tester.TEST ", "correct horse");
+    expect(user?.email).toBe("beta@tester.test");
+    expect((await signInWithPassword(db, "beta@tester.test", "correct horse"))?.id).toBe(user!.id);
+    expect(await signInWithPassword(db, "beta@tester.test", "wrong password")).toBeNull();
+    expect(await signInWithPassword(db, "nobody@tester.test", "correct horse")).toBeNull();
+  });
+
+  it("does not let sign-up overwrite an existing password", async () => {
+    await signUpWithPassword(db, "taken@tester.test", "first-password");
+    expect(await signUpWithPassword(db, "taken@tester.test", "second-password")).toBeNull();
+    expect(await signInWithPassword(db, "taken@tester.test", "first-password")).not.toBeNull();
+  });
+
+  it("lets a passwordless account (added by an admin or from magic link) set a password once", async () => {
+    await requestMagicLink(db, "legacy@tester.test");
+    await consumeMagicLink(db, tokenFromOutbox());
+    expect(await signInWithPassword(db, "legacy@tester.test", "anything")).toBeNull();
+    expect(await signUpWithPassword(db, "legacy@tester.test", "new-password")).not.toBeNull();
   });
 });

@@ -12,7 +12,7 @@ import LiveList from "@/components/LiveList";
 
 export default async function SiteLive({
   params, searchParams,
-}: { params: Promise<{ companyId: string; siteId: string }>; searchParams: Promise<{ error?: string }> }) {
+}: { params: Promise<{ companyId: string; siteId: string }>; searchParams: Promise<{ error?: string; done?: string }> }) {
   const { companyId, siteId } = await params;
   const sp = await searchParams;
   const here = `/manage/${companyId}/sites/${siteId}`;
@@ -30,7 +30,7 @@ export default async function SiteLive({
     const attendanceId = z.string().uuid().parse(formData.get("attendanceId"));
     try { await managerSignOut(await getDb(), u.id, attendanceId, String(formData.get("reason") ?? "")); }
     catch (e) { redirect(`${here}?error=${encodeURIComponent(e instanceof Error ? e.message : "Failed")}`); }
-    redirect(here);
+    redirect(`${here}?done=out`);
   }
 
   async function signInAction(formData: FormData) {
@@ -38,7 +38,7 @@ export default async function SiteLive({
     const u = await requireUser(here);
     try { await managerSignIn(await getDb(), u.id, siteId, z.string().uuid().parse(formData.get("workerId")), String(formData.get("reason") ?? "")); }
     catch (e) { redirect(`${here}?error=${encodeURIComponent(e instanceof Error ? e.message : "Failed")}`); }
-    redirect(here);
+    redirect(`${here}?done=in`);
   }
 
   const [rows, evac, linked, openNow] = await Promise.all([
@@ -64,10 +64,12 @@ export default async function SiteLive({
       <Link href={`/manage/${companyId}`} className="muted">&larr; Sites</Link>
       <h1 className="text-3xl font-extrabold">{site.name}</h1>
       {sp.error && <p role="alert" className="badge-bad">{sp.error}</p>}
+      {sp.done && <p role="status" className="badge-ok">{sp.done === "in" ? "Worker signed in." : "Worker signed out."}</p>}
       {evac && <Link href={`${here}/evacuation`} className="btn btn-danger">EVACUATION IN PROGRESS: open roll call</Link>}
       <div className="flex gap-3 flex-wrap">
         <Link className="btn btn-danger" href={`${here}/evacuation`}>Evacuation roll call</Link>
         <Link className="btn" href={`${here}/kiosk`}>Gate kiosk</Link>
+        <Link className="btn" href={`${here}/tasks`}>Tasks</Link>
       </div>
       <LiveList siteId={siteId} initial={initial} signOutAction={signOutAction} />
       <form action={signInAction} className="card flex flex-col gap-3">

@@ -40,6 +40,7 @@ export default async function Home() {
         <form action={logout}><button className="btn" type="submit">Sign out</button></form>
       </div>
       <p className="muted">Signed in as {user.email}</p>
+      <Link className="btn w-fit" href="/tasks">My tasks</Link>
       <ul className="flex flex-col gap-3">
         {companies.map((c) => (
           <li key={c.id} className="card flex items-center justify-between">

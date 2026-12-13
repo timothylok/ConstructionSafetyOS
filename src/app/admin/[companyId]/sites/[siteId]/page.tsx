@@ -11,6 +11,13 @@ import { ensureSystemCertTypes, getRequiredCerts, listCertTypes, setSiteRequired
 import { requireUser } from "@/lib/session";
 import { appBaseUrl } from "@/lib/qr";
 
+const SAVED_MESSAGES: Record<string, string> = {
+  details: "Site details saved.",
+  qr: "QR code rotated. Reprint the poster.",
+  manager: "Site manager added.",
+  certs: "Required certificates saved.",
+};
+
 export default async function SiteSettings({
   params,
   searchParams,
@@ -46,14 +53,14 @@ export default async function SiteSettings({
       })
       .parse(Object.fromEntries(formData));
     await updateSite(await getDb(), u.id, siteId, input);
-    redirect(`${here}?saved=1`);
+    redirect(`${here}?saved=details`);
   }
 
   async function rotate() {
     "use server";
     const u = await requireUser(here);
     await rotateQrToken(await getDb(), u.id, siteId);
-    redirect(here);
+    redirect(`${here}?saved=qr`);
   }
 
   async function addManager(formData: FormData) {
@@ -64,14 +71,14 @@ export default async function SiteSettings({
     await d.insert(users).values({ email }).onConflictDoNothing();
     const [m] = await d.select().from(users).where(eq(users.email, email));
     await assignSiteManager(d, u.id, siteId, m.id);
-    redirect(here);
+    redirect(`${here}?saved=manager`);
   }
 
   async function saveCerts(formData: FormData) {
     "use server";
     const u = await requireUser(here);
     await setSiteRequiredCerts(await getDb(), u.id, siteId, formData.getAll("cert").map(String));
-    redirect(here);
+    redirect(`${here}?saved=certs`);
   }
 
   const [allCerts, required] = await Promise.all([listCertTypes(db, companyId), getRequiredCerts(db, siteId)]);
@@ -82,10 +89,10 @@ export default async function SiteSettings({
     <main className="mx-auto w-full max-w-3xl p-6 flex flex-col gap-6">
       <Link href={`/admin/${companyId}`} className="muted">&larr; Sites</Link>
       <h1 className="text-3xl font-extrabold">{site.name}</h1>
+      {saved && SAVED_MESSAGES[saved] && <p role="status" className="badge-ok">{SAVED_MESSAGES[saved]}</p>}
 
       <form action={save} className="card flex flex-col gap-3">
         <h2 className="text-xl font-bold">Details</h2>
-        {saved && <p role="status" className="rounded-lg bg-green-100 px-3 py-2 font-bold text-green-900">Saved.</p>}
         <label className="label" htmlFor="name">Name</label>
         <input id="name" name="name" defaultValue={site.name} required className="input" />
         <label className="label" htmlFor="address">Address</label>

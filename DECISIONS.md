@@ -23,3 +23,8 @@
 - **Rate limiting is in memory per instance** (login, kiosk PIN). Replace with a shared store if scaled out.
 - **No strict CSP yet.** Basic security headers are set; a nonce-based CSP is a follow-up.
 - **Tests:** unit and integration tests run against real migrations on in-memory Postgres (PGlite). Playwright covers the full worker, manager and evacuation flow including cutting the network.
+
+## 2026-12-13 — Beta testing sign-in
+
+- **Email + password sign-in behind `AUTH_MODE=password`, for beta testing only, not production.** The spec says magic link for all users, but testers were not reliably receiving the emails (Resend test sender). With the flag set, `/login` shows Sign in / Create account, and the magic-link request and `/auth/verify` redirect to `/login`. With the flag empty, magic links work as before (the e2e suite pins `AUTH_MODE=magic_link`). The magic-link code is kept, not deleted, so reverting is one env var. Passwords are hashed with `scrypt` (no new dependency) in a nullable `users.password_hash`.
+- **Known gaps, accepted for the beta:** anyone can set a password on an existing email that has none (including a manager an admin added by email), so a stranger who knows that email first could claim the account. There is no password reset. Do not enable `AUTH_MODE=password` in production; use admin-issued invites and reset before any real rollout.

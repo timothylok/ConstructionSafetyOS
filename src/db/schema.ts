@@ -17,6 +17,7 @@ export const musterSource = pgEnum("muster_source", ["manager", "sms", "system"]
 export const users = pgTable("users", {
   id: id(),
   email: text("email").notNull().unique(),
+  passwordHash: text("password_hash"), // only used when AUTH_MODE=password
   createdAt: createdAt(),
 });
 
@@ -273,3 +274,21 @@ export const inductionAttempts = pgTable("induction_attempts", {
   passed: boolean("passed").notNull(),
   createdAt: createdAt(),
 }, (t) => [index("attempts_user_version").on(t.userId, t.versionId)]);
+
+export const tasks = pgTable("tasks", {
+  id: id(),
+  companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  workerUserId: uuid("worker_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  createdAt: createdAt(),
+  beforePhotoKey: text("before_photo_key"),
+  startedAt: ts("started_at"),
+  afterPhotoKey: text("after_photo_key"),
+  finishedAt: ts("finished_at"),
+  managerComment: text("manager_comment"),
+  commentedBy: uuid("commented_by"),
+  commentedAt: ts("commented_at"),
+}, (t) => [index("tasks_worker").on(t.workerUserId), index("tasks_site").on(t.siteId)]);

@@ -42,7 +42,7 @@ export default async function PrivacyAdmin({ params, searchParams }: { params: P
       <Link href={`/admin/${companyId}`} className="muted">&larr; Sites</Link>
       <h1 className="text-3xl font-extrabold">Privacy and records</h1>
       {sp.error && <p role="alert" className="badge-bad">{sp.error}</p>}
-      {sp.saved && <p role="status" className="badge-warn">Saved.</p>}
+      {sp.saved && <p role="status" className="badge-ok">Saved.</p>}
       <form action={saveRetention} className="card flex flex-col gap-3">
         <h2 className="text-xl font-bold">Record retention</h2>
         <p className="muted">Attendance and evacuation records older than this are deleted automatically each night.</p>

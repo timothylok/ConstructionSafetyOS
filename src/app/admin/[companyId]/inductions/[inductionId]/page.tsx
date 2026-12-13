@@ -48,7 +48,7 @@ export default async function InductionEditorPage({
     "use server";
     const u = await requireUser(here);
     await newDraftFromLatest(await getDb(), u.id, inductionId);
-    redirect(here);
+    redirect(`${here}?saved=draft`);
   }
 
   return (
@@ -57,7 +57,7 @@ export default async function InductionEditorPage({
       <h1 className="text-3xl font-extrabold">{ind.title}</h1>
       <p className="muted">Version {latest.version} · {latest.publishedAt ? "published (read only)" : "draft"}</p>
       {sp.error && <p role="alert" className="badge-bad">{sp.error}</p>}
-      {sp.saved && <p role="status" className="badge-warn">Saved.</p>}
+      {sp.saved && <p role="status" className="badge-ok">{sp.saved === "draft" ? "New draft created." : "Saved."}</p>}
 
       {latest.publishedAt ? (
         <>

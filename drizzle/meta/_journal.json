@@ -15,6 +15,20 @@
       "when": 1796108458034,
       "tag": "0001_induction_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797150224628,
+      "tag": "0002_short_professor_monster",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797150846628,
+      "tag": "0003_past_squadron_sinister",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ export default defineConfig({
     timeout: 240_000,
     reuseExistingServer: false,
     env: {
+      AUTH_MODE: "magic_link",
       SESSION_SECRET: "e2e-secret-e2e-secret-e2e-secret-123",
       PGLITE_DIR: path.join(dataDir, "pglite"),
       E2E_OUTBOX: path.join(dataDir, "outbox.jsonl"),

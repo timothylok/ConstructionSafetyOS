@@ -51,7 +51,7 @@ export default async function PassportPage({ searchParams }: { searchParams: Pro
     "use server";
     const u = await requireUser(here);
     await deleteCert(await getDb(), u.id, String(formData.get("id")));
-    redirect(here);
+    redirect(`${here}&saved=removed`);
   }
 
   async function savePin(formData: FormData) {
@@ -74,7 +74,7 @@ export default async function PassportPage({ searchParams }: { searchParams: Pro
       <h1 className="text-3xl font-extrabold">Your worker passport</h1>
       <p className="muted">One profile for every site you work on. {user.email}</p>
       {sp.error && <p role="alert" className="badge-bad">{sp.error}</p>}
-      {sp.saved && <p role="status" className="badge-warn">Saved.</p>}
+      {sp.saved && <p role="status" className="badge-ok">{sp.saved === "removed" ? "Certificate removed." : "Saved."}</p>}
 
       <form action={saveProfile} className="card flex flex-col gap-3">
         <h2 className="text-xl font-bold">Your details</h2>
