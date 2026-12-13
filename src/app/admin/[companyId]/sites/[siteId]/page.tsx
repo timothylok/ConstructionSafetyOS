@@ -11,8 +11,15 @@ import { ensureSystemCertTypes, getRequiredCerts, listCertTypes, setSiteRequired
 import { requireUser } from "@/lib/session";
 import { appBaseUrl } from "@/lib/qr";
 
-export default async function SiteSettings({ params }: { params: Promise<{ companyId: string; siteId: string }> }) {
+export default async function SiteSettings({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ companyId: string; siteId: string }>;
+  searchParams: Promise<{ saved?: string }>;
+}) {
   const { companyId, siteId } = await params;
+  const { saved } = await searchParams;
   const here = `/admin/${companyId}/sites/${siteId}`;
   const user = await requireUser(here);
   const db = await getDb();
@@ -39,7 +46,7 @@ export default async function SiteSettings({ params }: { params: Promise<{ compa
       })
       .parse(Object.fromEntries(formData));
     await updateSite(await getDb(), u.id, siteId, input);
-    redirect(here);
+    redirect(`${here}?saved=1`);
   }
 
   async function rotate() {
@@ -78,6 +85,7 @@ export default async function SiteSettings({ params }: { params: Promise<{ compa
 
       <form action={save} className="card flex flex-col gap-3">
         <h2 className="text-xl font-bold">Details</h2>
+        {saved && <p role="status" className="rounded-lg bg-green-100 px-3 py-2 font-bold text-green-900">Saved.</p>}
         <label className="label" htmlFor="name">Name</label>
         <input id="name" name="name" defaultValue={site.name} required className="input" />
         <label className="label" htmlFor="address">Address</label>
