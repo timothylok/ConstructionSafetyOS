@@ -18,6 +18,7 @@ export const users = pgTable("users", {
   id: id(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash"), // only used when AUTH_MODE=password
+  displayName: text("display_name"), // optional name a manager gave a worker they added
   createdAt: createdAt(),
 });
 

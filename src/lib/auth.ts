@@ -95,6 +95,13 @@ export async function signUpWithPassword(db: Db, rawEmail: string, password: str
   return user ?? null;
 }
 
+export async function changePassword(db: Db, userId: string, current: string, next: string) {
+  if (next.length < MIN_PASSWORD_LENGTH) throw new Error(`New password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (!user || !(await checkPassword(current, user.passwordHash))) throw new Error("Current password is wrong");
+  await db.update(users).set({ passwordHash: await hashPassword(next) }).where(eq(users.id, userId));
+}
+
 export async function signInWithPassword(db: Db, rawEmail: string, password: string) {
   const [user] = await db.select().from(users).where(eq(users.email, normaliseEmail(rawEmail)));
   return (await checkPassword(password, user?.passwordHash ?? null)) ? user : null;

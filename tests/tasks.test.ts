@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import type { Db } from "@/db";
 import { assignSiteManager, createCompany, createSite, ForbiddenError } from "@/lib/access";
-import { signInWithPassword, signUpWithPassword } from "@/lib/auth";
+import { changePassword, signInWithPassword, signUpWithPassword } from "@/lib/auth";
+import { outbox } from "@/lib/email";
 import {
   MAX_TASK_PHOTO_BYTES, addWorker, canViewTaskPhoto, commentOnTask, createTask, finishTask,
-  listWorkers, myTask, myTasks, siteTask, siteTasks, startTask,
+  deleteTask, listWorkers, myTask, myTasks, reopenTask, siteTask, siteTasks, startTask, updateTask,
 } from "@/lib/tasks";
 import { freshDb, makeUser } from "./helpers";
 
@@ -116,5 +117,79 @@ describe("access", () => {
       expect(await canViewTaskPhoto(db, otherAdmin.id, key)).toBe(false);
     }
     expect(await canViewTaskPhoto(db, workerId, "0".repeat(32) + ".jpg")).toBe(false);
+  });
+});
+
+describe("managing tasks", () => {
+  let w2: string;
+  beforeAll(async () => { w2 = (await addWorker(db, mgr.id, site.id, "second@t.test", "temp-pass-2", "  Sam Tane ")).userId; });
+
+  it("stores the worker name only for a new account and shows it in the worker list", async () => {
+    expect((await listWorkers(db, mgr.id, site.id)).find((w) => w.userId === w2)?.name).toBe("Sam Tane");
+    await addWorker(db, mgr.id, site.id, "second@t.test", "ignored-pass", "Someone Else");
+    expect((await listWorkers(db, mgr.id, site.id)).find((w) => w.userId === w2)?.name).toBe("Sam Tane");
+  });
+
+  it("edits, reassigns and deletes a task only before it is started", async () => {
+    const t = await createTask(db, mgr.id, site.id, { workerUserId: workerId, title: "Paint", description: "Two coats" });
+    const edited = await updateTask(db, mgr.id, t.id, { workerUserId: w2, title: "Paint wall", description: "Three coats" });
+    expect([edited.workerUserId, edited.title]).toEqual([w2, "Paint wall"]);
+    await expect(updateTask(db, otherMgr.id, t.id, { workerUserId: w2, title: "x", description: "y" })).rejects.toBeInstanceOf(ForbiddenError);
+    const outsider = await makeUser(db, "outsider@t.test");
+    await expect(updateTask(db, mgr.id, t.id, { workerUserId: outsider.id, title: "x", description: "y" })).rejects.toThrow(/not part of/);
+    await startTask(db, w2, t.id, photo());
+    await expect(updateTask(db, mgr.id, t.id, { workerUserId: w2, title: "x", description: "y" })).rejects.toThrow(/started/);
+    await expect(deleteTask(db, mgr.id, t.id)).rejects.toThrow(/started/);
+    const t2 = await createTask(db, mgr.id, site.id, { workerUserId: w2, title: "Remove me", description: "z" });
+    await expect(deleteTask(db, otherMgr.id, t2.id)).rejects.toBeInstanceOf(ForbiddenError);
+    await deleteTask(db, mgr.id, t2.id);
+    expect(await myTask(db, w2, t2.id)).toBeNull();
+  });
+
+  it("sends a finished task back with a reason so the worker can finish it again", async () => {
+    const t = await createTask(db, mgr.id, site.id, { workerUserId: w2, title: "Tidy", description: "Sweep" });
+    await expect(reopenTask(db, mgr.id, t.id, "no")).rejects.toThrow(/finished/);
+    await startTask(db, w2, t.id, photo());
+    await finishTask(db, w2, t.id, photo());
+    await expect(reopenTask(db, mgr.id, t.id, "  ")).rejects.toThrow(/what needs fixing/);
+    await expect(reopenTask(db, otherMgr.id, t.id, "redo")).rejects.toBeInstanceOf(ForbiddenError);
+    const reopened = await reopenTask(db, mgr.id, t.id, "Corner missed");
+    expect(reopened.finishedAt).toBeNull();
+    expect(reopened.afterPhotoKey).toBeNull();
+    expect(reopened.startedAt).not.toBeNull();
+    expect(reopened.managerComment).toBe("Corner missed");
+    const again = await finishTask(db, w2, t.id, photo());
+    expect(again.finishedAt).toBeInstanceOf(Date);
+  });
+
+  it("filters the manager's list by status and worker", async () => {
+    const all = await siteTasks(db, mgr.id, site.id);
+    const finished = await siteTasks(db, mgr.id, site.id, { status: "finished" });
+    const assigned = await siteTasks(db, mgr.id, site.id, { status: "assigned" });
+    const mine = await siteTasks(db, mgr.id, site.id, { workerUserId: w2 });
+    expect(finished.every((r) => r.task.finishedAt)).toBe(true);
+    expect(assigned.every((r) => !r.task.startedAt)).toBe(true);
+    expect(mine.every((r) => r.task.workerUserId === w2)).toBe(true);
+    expect(finished.length + assigned.length).toBeLessThanOrEqual(all.length);
+    expect(mine.find((r) => r.workerName)?.workerName).toBe("Sam Tane");
+  });
+
+  it("emails whoever assigned the task when it is finished", async () => {
+    const t = await createTask(db, mgr.id, site.id, { workerUserId: w2, title: "Signage", description: "Fix sign" });
+    await startTask(db, w2, t.id, photo());
+    await finishTask(db, w2, t.id, photo());
+    const mail = outbox.filter((m) => m.to === "mgr@t.test" && m.subject.includes("Signage"));
+    expect(mail).toHaveLength(1);
+    expect(mail[0].text).toContain(t.id);
+  });
+});
+
+describe("changing a password", () => {
+  it("needs the current password and a long enough new one", async () => {
+    await expect(changePassword(db, workerId, "wrong", "brand-new-pass")).rejects.toThrow(/Current password is wrong/);
+    await expect(changePassword(db, workerId, "temp-pass-1", "short")).rejects.toThrow(/at least/);
+    await changePassword(db, workerId, "temp-pass-1", "brand-new-pass");
+    expect(await signInWithPassword(db, "new.worker@t.test", "temp-pass-1")).toBeNull();
+    expect(await signInWithPassword(db, "new.worker@t.test", "brand-new-pass")).not.toBeNull();
   });
 });

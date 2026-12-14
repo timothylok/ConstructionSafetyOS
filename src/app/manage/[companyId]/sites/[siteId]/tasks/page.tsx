@@ -12,7 +12,7 @@ const STATUS_LABEL = { assigned: "Assigned", started: "In progress", finished: "
 
 export default async function SiteTasks({
   params, searchParams,
-}: { params: Promise<{ companyId: string; siteId: string }>; searchParams: Promise<{ error?: string; done?: string }> }) {
+}: { params: Promise<{ companyId: string; siteId: string }>; searchParams: Promise<{ error?: string; done?: string; status?: string; worker?: string }> }) {
   const { companyId, siteId } = await params;
   const sp = await searchParams;
   const here = `/manage/${companyId}/sites/${siteId}/tasks`;
@@ -30,7 +30,8 @@ export default async function SiteTasks({
     let done = "worker";
     try {
       const email = z.string().email().parse(formData.get("email"));
-      const result = await addWorker(await getDb(), u.id, siteId, email, String(formData.get("password") ?? ""));
+      const name = z.string().trim().max(120).parse(formData.get("name") ?? "");
+      const result = await addWorker(await getDb(), u.id, siteId, email, String(formData.get("password") ?? ""), name);
       if (!result.created) done = "worker-existing";
     } catch (e) { redirect(`${here}?error=${encodeURIComponent(e instanceof Error ? e.message : "Failed")}`); }
     redirect(`${here}?done=${done}`);
@@ -50,11 +51,17 @@ export default async function SiteTasks({
     redirect(`${here}?done=task`);
   }
 
-  const [workers, rows] = await Promise.all([listWorkers(db, user.id, siteId), siteTasks(db, user.id, siteId)]);
+  const status = (["assigned", "started", "finished"] as const).find((s) => s === sp.status);
+  const workerFilter = z.string().uuid().safeParse(sp.worker).data;
+  const [workers, rows] = await Promise.all([
+    listWorkers(db, user.id, siteId),
+    siteTasks(db, user.id, siteId, { status, workerUserId: workerFilter }),
+  ]);
   const DONE: Record<string, string> = {
     worker: "Worker added. Give them the temporary password; they sign in with their email.",
     "worker-existing": "That email already has an account, so it was added to your company without changing its password.",
     task: "Task assigned.",
+    deleted: "Task deleted.",
   };
 
   return (
@@ -78,6 +85,7 @@ export default async function SiteTasks({
       <form action={addWorkerAction} className="card flex flex-col gap-3">
         <h2 className="text-xl font-bold">Add a new worker</h2>
         <p className="muted">Beta sign-in only. The worker signs in with this email and temporary password. If the email already has an account it is added without changing its password.</p>
+        <input name="name" maxLength={120} placeholder="Name (optional)" aria-label="Worker name" autoComplete="off" className="input" />
         <input name="email" type="email" required placeholder="worker@example.com" aria-label="Worker email" className="input" />
         <input name="password" type="text" minLength={MIN_PASSWORD_LENGTH} placeholder={`Temporary password (min ${MIN_PASSWORD_LENGTH} characters)`} aria-label="Temporary password" autoComplete="off" className="input" />
         <button className="btn" type="submit">Add worker</button>
@@ -85,13 +93,27 @@ export default async function SiteTasks({
 
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">All tasks</h2>
-        {rows.length === 0 && <p className="muted">No tasks yet.</p>}
+        <form method="get" className="flex gap-3 flex-wrap items-end">
+          <select name="status" defaultValue={status ?? ""} className="input w-auto" aria-label="Status">
+            <option value="">Any status</option>
+            <option value="assigned">Assigned</option>
+            <option value="started">In progress</option>
+            <option value="finished">Finished</option>
+          </select>
+          <select name="worker" defaultValue={workerFilter ?? ""} className="input w-auto" aria-label="Worker">
+            <option value="">Any worker</option>
+            {workers.map((w) => <option key={w.userId} value={w.userId}>{w.name ?? w.email}</option>)}
+          </select>
+          <button className="btn" type="submit">Filter</button>
+          {(status || workerFilter) && <Link className="muted" href={here}>Clear</Link>}
+        </form>
+        {rows.length === 0 && <p className="muted">{status || workerFilter ? "No tasks match." : "No tasks yet."}</p>}
         <ul className="flex flex-col gap-3">
-          {rows.map(({ task, workerEmail }) => (
+          {rows.map(({ task, workerEmail, workerName }) => (
             <li key={task.id} className="card flex items-center justify-between gap-3">
               <span>
                 <strong>{task.title}</strong>
-                <span className="muted block">{workerEmail} · {STATUS_LABEL[taskStatus(task)]}{task.finishedAt ? ` ${formatNz(task.finishedAt)}` : ""}</span>
+                <span className="muted block">{workerName ?? workerEmail} · {STATUS_LABEL[taskStatus(task)]}{task.finishedAt ? ` ${formatNz(task.finishedAt)}` : ""}</span>
               </span>
               <Link className="btn" href={`${here}/${task.id}`}>{task.finishedAt ? "Review" : "View"}</Link>
             </li>
