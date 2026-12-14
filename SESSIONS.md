@@ -9,5 +9,9 @@
 - Started the local dev server; set up `.env` (Resend key, `onboarding@resend.dev` sender, generated `SESSION_SECRET`). Confirmed magic-link emails send and arrive (they landed in a mailbox, check spam).
 - Added save confirmations (green `.badge-ok`) on the site settings, induction, passport and live-list actions.
 - Added beta email + password sign-in behind `AUTH_MODE=password` (magic links kept, switched off; `users.password_hash`, migration 0002). Logged in `DECISIONS.md`. Known gaps: anyone can claim a passwordless email, no password reset.
-- Built worker tasks: manager adds a worker with a temporary password, assigns a task, worker starts and finishes it with 1 MB photos (shrunk in the browser), manager reviews and comments (`tasks` table, migration 0003, `src/lib/tasks.ts`, `/tasks`, `/manage/.../tasks`). 82 tests, typecheck and lint pass. Committed as `26b39df`. Not pushed. Not tried in a browser; Playwright not run.
+- Built worker tasks: manager adds a worker with a temporary password, assigns a task, worker starts and finishes it with photos of up to 5 MB, manager reviews and comments (`tasks` table, migration 0003, `src/lib/tasks.ts`, `/tasks`, `/manage/.../tasks`). 82 tests, typecheck and lint pass. Committed as `26b39df`. Not pushed. Not tried in a browser; Playwright not run.
 - Next: try the task flow in the browser with a tester; decide whether tasks stay in scope; swap photo storage to Vercel Blob before deploying; replace password beta auth (invites, reset) before any real use.
+
+## 2026-12-14
+- Switched photo storage to Vercel Blob (private) when a token or store id is set, local disk otherwise (`src/lib/storage.ts`). Removed the browser photo compression: the task form now refuses photos over 5 MB with a message; limit raised from 1 MB to 5 MB at the user's request. No Blob store provisioned yet.
+- Next: create the Blob store and connect it to the project, then try an upload; decide whether 1 MB is too small without compression.
