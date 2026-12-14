@@ -6,6 +6,24 @@ import { formatNz } from "@/lib/time";
 import { requireUser } from "@/lib/session";
 import { finishTask, myTask, startTask, taskStatus } from "@/lib/tasks";
 
+/** Runs a start/finish step. Module level on purpose: inline server actions must not capture functions or the user object. */
+async function submitPhoto(
+  userId: string, taskId: string, formData: FormData, run: typeof startTask, done: string,
+) {
+  const here = `/tasks/${taskId}`;
+  const file = formData.get("photo");
+  let error = "";
+  if (!(file instanceof File) || file.size === 0) error = "Choose a photo first";
+  else {
+    try {
+      await run(await getDb(), userId, taskId, { buffer: Buffer.from(await file.arrayBuffer()), type: file.type });
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Failed";
+    }
+  }
+  redirect(error ? `${here}?error=${encodeURIComponent(error)}` : `${here}?done=${done}`);
+}
+
 export default async function TaskPage({
   params, searchParams,
 }: { params: Promise<{ taskId: string }>; searchParams: Promise<{ error?: string; done?: string }> }) {
@@ -18,26 +36,13 @@ export default async function TaskPage({
   const { task, siteName } = row;
   const status = taskStatus(task);
 
-  async function submit(formData: FormData, run: typeof startTask, done: string) {
-    const file = formData.get("photo");
-    let error = "";
-    if (!(file instanceof File) || file.size === 0) error = "Choose a photo first";
-    else {
-      try {
-        await run(await getDb(), user.id, taskId, { buffer: Buffer.from(await file.arrayBuffer()), type: file.type });
-      } catch (e) {
-        error = e instanceof Error ? e.message : "Failed";
-      }
-    }
-    redirect(error ? `${here}?error=${encodeURIComponent(error)}` : `${here}?done=${done}`);
-  }
   async function start(formData: FormData) {
     "use server";
-    await submit(formData, startTask, "started");
+    await submitPhoto((await requireUser(here)).id, taskId, formData, startTask, "started");
   }
   async function finish(formData: FormData) {
     "use server";
-    await submit(formData, finishTask, "finished");
+    await submitPhoto((await requireUser(here)).id, taskId, formData, finishTask, "finished");
   }
 
   return (
