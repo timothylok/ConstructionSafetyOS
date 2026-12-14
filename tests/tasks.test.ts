@@ -59,7 +59,7 @@ describe("task flow", () => {
 
   it("must be started before finishing, and photos are checked", async () => {
     await expect(finishTask(db, workerId, task.id, photo())).rejects.toThrow(/Start the task/);
-    await expect(startTask(db, workerId, task.id, photo(MAX_TASK_PHOTO_BYTES + 1))).rejects.toThrow(/max 5 MB/);
+    await expect(startTask(db, workerId, task.id, photo(MAX_TASK_PHOTO_BYTES + 1))).rejects.toThrow(/max 4.4 MB/);
     await expect(startTask(db, workerId, task.id, { buffer: Buffer.alloc(10), type: "application/pdf" })).rejects.toThrow(/JPG, PNG or WebP/);
     expect((await myTask(db, workerId, task.id))!.task.startedAt).toBeNull();
   });

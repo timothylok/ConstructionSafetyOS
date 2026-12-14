@@ -3,8 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // PGlite loads its WASM via file URLs, which the bundler breaks; let Node load it directly.
   serverExternalPackages: ["@electric-sql/pglite"],
-  // task photos can be up to 5 MB; the default 1 MB server action body limit would reject them
-  experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  // task photos can be up to 4.4 MB; the default 1 MB server action body limit would reject them
+  experimental: { serverActions: { bodySizeLimit: "5mb" } },
   async headers() {
     return [
       {

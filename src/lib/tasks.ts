@@ -6,7 +6,7 @@ import { MIN_PASSWORD_LENGTH, normaliseEmail, signUpWithPassword } from "./auth"
 import { linkWorkerToCompany } from "./passport";
 import { saveUpload } from "./storage";
 
-export const MAX_TASK_PHOTO_BYTES = 5 * 1024 * 1024;
+export const MAX_TASK_PHOTO_BYTES = 4_400_000; // under Vercel's 4.5 MB request body cap, with room for the form fields
 const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export type Task = typeof tasks.$inferSelect;
@@ -16,7 +16,7 @@ export const taskStatus = (t: Pick<Task, "startedAt" | "finishedAt">) =>
 function validatePhoto(photo: { buffer: Buffer; type: string }) {
   if (!PHOTO_TYPES.has(photo.type)) throw new Error("Upload a JPG, PNG or WebP photo");
   if (photo.buffer.length === 0) throw new Error("Photo is empty");
-  if (photo.buffer.length > MAX_TASK_PHOTO_BYTES) throw new Error("Photo is too large (max 5 MB)");
+  if (photo.buffer.length > MAX_TASK_PHOTO_BYTES) throw new Error("Photo is too large (max 4.4 MB)");
 }
 
 /**

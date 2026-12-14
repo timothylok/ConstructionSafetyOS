@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-const MAX_BYTES = 5 * 1024 * 1024; // same 5 MB limit the server enforces
+const MAX_BYTES = 4_400_000; // same limit the server enforces (under Vercel's 4.5 MB request cap)
 
 export default function PhotoForm({
   action, taskId, label, submitText,
@@ -14,7 +14,7 @@ export default function PhotoForm({
     if (!file) return setState({ ready: false, message: "" });
     if (file.size > MAX_BYTES) {
       e.target.value = "";
-      return setState({ ready: false, message: `That photo is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 5 MB, so choose a smaller photo.` });
+      return setState({ ready: false, message: `That photo is ${(file.size / 1_000_000).toFixed(1)} MB. The limit is 4.4 MB, so choose a smaller photo.` });
     }
     setState({ ready: true, message: `Photo ready (${Math.round(file.size / 1024)} KB)` });
   }
